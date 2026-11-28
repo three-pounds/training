@@ -2,7 +2,9 @@
 
 The plan is computed first and printed; nothing is written without --apply. Running it again
 only sends the sets wger does not have yet, so exercises that were still waiting for a wger id
-can be imported later.
+can be imported later. Quarantined exercises stay out unless --classify says what their weight
+means: for an assisted exercise it is the help the machine gave, stored as a positive number
+whatever sign the export used, and a bodyweight exercise is logged without weight.
 
     uv run python scripts/import_logs.py --export LOGS.json --map MAP.json --env ACCOUNT.env
 """
@@ -37,12 +39,23 @@ def _key(exercise, date: str, reps, weight) -> tuple:
 
 
 SKIPPED = ("quarantined", "not_strength", "waiting", "negative_weight")
+LOADS = {"assisted", "bodyweight"}
 
 
-def plan_import(rows, mapping, existing, quarantine, weight_unit, tz):
+def _classified_weight(load: str, weight):
+    if load == "assisted":
+        return None if weight is None else abs(weight)
+    return None
+
+
+def plan_import(rows, mapping, existing, quarantine, weight_unit, tz, classified=None):
+    classified = classified or {}
+    for key, entry in classified.items():
+        if entry.get("load") not in LOADS or not entry.get("wger_id"):
+            raise ValueError(f"{key}: a classification needs a wger_id and a load in {LOADS}")
     logs = []
     report = {"imported": 0, "already_in_wger": 0, "notes_not_imported": 0}
-    report |= {name: Counter() for name in SKIPPED}
+    report |= {name: Counter() for name in (*SKIPPED, "classified")}
     already = Counter(
         _key(e["exercise"], e["date"], e["repetitions"], e["weight"]) for e in existing
     )
@@ -50,19 +63,22 @@ def plan_import(rows, mapping, existing, quarantine, weight_unit, tz):
         key = row["exercise_key"]
         if row.get("notes"):
             report["notes_not_imported"] += 1
-        if key in quarantine:
+        load = classified.get(key, {}).get("load")
+        if key in quarantine and load is None:
             report["quarantined"][key] += 1
             continue
         if row["modality"] != "strength":
             report["not_strength"][key] += 1
             continue
-        entry = mapping.get(key) or {}
-        if entry.get("status") not in USABLE or not entry.get("wger_id"):
+        entry = classified.get(key) or mapping.get(key) or {}
+        if load is None and (entry.get("status") not in USABLE or not entry.get("wger_id")):
             report["waiting"][key] += 1
             continue
         for item in json.loads(row["entries"]):
             weight = item.get("weight")
-            if weight is not None and weight < 0:
+            if load is not None:
+                weight = _classified_weight(load, weight)
+            elif weight is not None and weight < 0:
                 report["negative_weight"][key] += 1
                 continue
             match = _key(entry["wger_id"], row["logged_on"], item.get("reps"), weight)
@@ -82,7 +98,9 @@ def plan_import(rows, mapping, existing, quarantine, weight_unit, tz):
                 }
             )
             report["imported"] += 1
-    for name in SKIPPED:
+            if load is not None:
+                report["classified"][key] += 1
+    for name in (*SKIPPED, "classified"):
         report[name] = dict(report[name])
     return logs, report
 
@@ -121,6 +139,11 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--export", type=Path, required=True)
     parser.add_argument("--map", type=Path, required=True)
     parser.add_argument("--env", type=Path, required=True, help="WGER_BASE_URL and WGER_API_KEY")
+    parser.add_argument(
+        "--classify",
+        type=Path,
+        help="JSON object: quarantined key -> {wger_id, load: assisted|bodyweight}",
+    )
     parser.add_argument("--unit", choices=["lb", "kg"], default="lb")
     parser.add_argument("--tz", default="-06:00", help="UTC offset written on each log's date")
     parser.add_argument("--apply", action="store_true", help="send the logs; otherwise report")
@@ -137,6 +160,7 @@ def main(argv: list[str]) -> int:
         QUARANTINE,
         LB if args.unit == "lb" else KG,
         args.tz,
+        json.loads(args.classify.read_text(encoding="utf-8")) if args.classify else None,
     )
     print(json.dumps(report, indent=2))
     if not args.apply:

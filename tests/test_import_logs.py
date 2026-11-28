@@ -104,3 +104,78 @@ def test_free_notes_are_counted_but_never_sent():
 def test_reads_the_rows_of_a_wrangler_json_export():
     export = [{"results": [row()], "success": True, "meta": {}}]
     assert il.read_export(json.dumps(export)) == [row()]
+
+
+CLASSIFIED = {
+    "weighted_pull_up": {"wger_id": 1929, "load": "assisted"},
+    "weighted_dips": {"wger_id": 194, "load": "bodyweight"},
+}
+
+
+def plan_classified(rows, existing=()):
+    quarantine = {"weighted_pull_up", "weighted_dips"}
+    return il.plan_import(
+        rows, MAPPING, list(existing), quarantine, 2, "-06:00", classified=CLASSIFIED
+    )
+
+
+def test_a_classified_assisted_set_is_logged_with_the_assistance_as_its_weight():
+    sets = [{"weight": -135, "reps": 7, "rir": 0}, {"weight": 135, "reps": 10, "rir": 2}]
+    logs, report = plan_classified([row(key="weighted_pull_up", entries=sets)])
+    assert [(log["exercise"], log["weight"], log["repetitions"]) for log in logs] == [
+        (1929, 135, 7),
+        (1929, 135, 10),
+    ]
+    assert report["imported"] == 2
+    assert report["quarantined"] == {}
+    assert report["classified"] == {"weighted_pull_up": 2}
+
+
+def test_a_classified_bodyweight_set_is_logged_without_weight():
+    logs, _ = plan_classified([row(key="weighted_dips", entries=[{"weight": 0, "reps": 10}])])
+    assert [(log["exercise"], log["weight"], log["repetitions"]) for log in logs] == [
+        (194, None, 10)
+    ]
+
+
+def test_a_classified_set_already_in_wger_is_not_imported_twice():
+    existing = [
+        {
+            "exercise": 1929,
+            "date": "2026-10-23T12:00:00-06:00",
+            "repetitions": "7.00",
+            "weight": "135.00",
+        }
+    ]
+    sets = [{"weight": -135, "reps": 7, "rir": 0}]
+    logs, report = plan_classified([row(key="weighted_pull_up", entries=sets)], existing)
+    assert logs == []
+    assert report["already_in_wger"] == 1
+
+
+def test_a_quarantined_key_without_a_classification_stays_out():
+    only_pull_ups = {"weighted_pull_up": CLASSIFIED["weighted_pull_up"]}
+    dips = row(key="weighted_dips", entries=[{"weight": 0, "reps": 10}])
+    logs, report = il.plan_import(
+        [dips],
+        MAPPING,
+        [],
+        {"weighted_pull_up", "weighted_dips"},
+        2,
+        "-06:00",
+        classified=only_pull_ups,
+    )
+    assert logs == []
+    assert report["quarantined"] == {"weighted_dips": 1}
+
+
+def test_an_unknown_load_in_the_classification_is_refused():
+    bad = {"weighted_pull_up": {"wger_id": 1929, "load": "added"}}
+    try:
+        il.plan_import(
+            [row(key="weighted_pull_up")], MAPPING, [], QUARANTINE, 2, "-06:00", classified=bad
+        )
+    except ValueError as error:
+        assert "weighted_pull_up" in str(error)
+    else:
+        raise AssertionError("an unknown load was accepted")
