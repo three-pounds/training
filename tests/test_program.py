@@ -406,3 +406,19 @@ async def test_w12_an_exercise_without_progression_warns_and_still_passes():
     out = await warn(await program(days=days))
     assert out["ok"] is True
     assert [w["exercise_id"] for w in warnings(out, "W12")] == [1]
+
+
+DESIGN_SOURCES = [
+    ("acsm-2026-resistance-training", "position_stand"),
+    ("parq-plus-12-month-validity", "position_stand"),
+    ("plotkin-2022-load-vs-reps", "single_study"),
+    ("coleman-2024-training-break", "single_study"),
+    ("rogerson-2024-deload-practice", "single_study"),
+]
+
+
+@pytest.mark.anyio
+async def test_the_design_sources_are_in_the_registry_with_their_firmness():
+    cited = [{"source": s, "firmness": f} for s, f in DESIGN_SOURCES]
+    out = await validate(await program(citations=cited))
+    assert "H12" not in rules(out)
