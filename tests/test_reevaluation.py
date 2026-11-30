@@ -9,7 +9,11 @@ def scan(on, weight, lean, standardized=True):
 
 
 FIRST = scan("2026-09-01", 80.0, 60.0)
-IN_BAND = scan("2026-09-15", 79.0, 57.0)
+# Eight weeks later: 0.47 %/wk loss, fat 20.0 -> 19.5 kg, lean 60.0 -> 57.5 kg.
+IN_BAND = scan("2026-10-27", 77.0, 57.5)
+FAT_UP = scan("2026-09-15", 79.0, 57.0)
+FAT_FLAT = scan("2026-10-27", 80.0, 60.0)
+FAT_DOWN_LEAN_KEPT = scan("2026-10-27", 78.5, 60.0)
 TOO_FAST = scan("2026-09-15", 77.5, 57.0)
 LEAN_KEPT = scan("2026-09-15", 79.0, 59.8)
 
@@ -74,3 +78,31 @@ async def test_the_methodology_is_reviewed_last_and_only_if_strength_also_falls(
     assert falling["leaf"] == "review_methodology"
     steady = await reevaluate([FIRST, IN_BAND], strength_trend="flat", **inputs)
     assert steady["leaf"] == "keep_method_monitor"
+
+
+@pytest.mark.anyio
+async def test_fat_that_does_not_fall_means_the_deficit_is_not_real():
+    out = await reevaluate([FIRST, FAT_FLAT])
+    assert out["leaf"] == "fat_stalled"
+    assert out["handoff"] == "nutrition"
+    assert out["missing"] == []
+    assert out["evidence"] == [{"source": "fat-stall-no-deficit", "firmness": "inference"}]
+
+
+@pytest.mark.anyio
+async def test_a_fat_stall_is_flagged_before_reading_a_lean_drop():
+    out = await reevaluate([FIRST, FAT_UP])
+    assert out["leaf"] == "fat_stalled"
+    assert out["handoff"] == "nutrition"
+
+
+@pytest.mark.anyio
+async def test_falling_fat_with_lean_kept_still_holds_course():
+    out = await reevaluate([FIRST, FAT_DOWN_LEAN_KEPT])
+    assert out["leaf"] == "hold_course"
+
+
+@pytest.mark.anyio
+async def test_a_faster_than_supported_loss_is_still_read_before_fat():
+    out = await reevaluate([FIRST, TOO_FAST])
+    assert out["leaf"] == "reduce_deficit"
