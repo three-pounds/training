@@ -422,3 +422,9 @@ async def test_the_design_sources_are_in_the_registry_with_their_firmness():
     cited = [{"source": s, "firmness": f} for s, f in DESIGN_SOURCES]
     out = await validate(await program(citations=cited))
     assert "H12" not in rules(out)
+
+
+@pytest.mark.anyio
+async def test_h6_a_rest_day_cannot_share_a_weekday_with_a_training_day():
+    days = [day("A", 1), day("B", 4), day("Descanso", 1, is_rest=True)]
+    assert rules(await validate(await program(days=days))) == ["H6"]

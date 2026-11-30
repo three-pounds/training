@@ -264,9 +264,9 @@ def validate(
             f"{len(training)} training days, but the base says "
             f"{base.resistance_days_per_week} per week.",
         )
-    weekdays = [d.weekday for d in training]
+    weekdays = [d.weekday for d in program.days]
     if len(weekdays) != len(set(weekdays)):
-        add("H6", "Two training days fall on the same weekday.")
+        add("H6", "Two days fall on the same weekday.")
     for d in program.days:
         if d.is_rest and any(b.exercises for b in d.blocks):
             add("H6", "A rest day carries exercises.", day=d.name)

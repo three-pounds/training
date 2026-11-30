@@ -195,3 +195,12 @@ def test_wger_exercise_info_becomes_facts():
         "muscles": ["Chest"],
         "muscles_secondary": ["Triceps brachii"],
     }
+
+
+def test_a_rest_day_on_a_training_weekday_is_refused_not_dropped():
+    days = payload()["program"]["days"] + [{"name": "Lun", "weekday": 1, "is_rest": True}]
+    wger = FakeWger()
+    code, report = wp.run(payload(days=days), FACTS, post=wger)
+    assert code == 1
+    assert [v["rule"] for v in report["violations"]] == ["H6"]
+    assert wger.calls == []
