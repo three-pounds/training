@@ -19,8 +19,14 @@ model keys. It exposes:
 - `assess_decision_basis`: checks whether the variables that justified a program's methodology
   still hold. If one moved beyond its tolerance, only a full redesign is allowed, never a patch.
 - `reevaluate_body_composition`: decides the next step after body-composition scans in a fixed
-  order (verify the scan, loss rate, protein, strength, methodology last). Nutrition findings are
-  handed off, never prescribed.
+  order (verify the scan, loss rate, fat that did not fall, protein, strength, methodology last).
+  Nutrition findings are handed off, never prescribed.
+- `design_gate`: issues the token for a decision basis once you approved the one-screen design.
+- `validate_program`: decides whether a program may be written to wger and lists every violation.
+  It blocks only on safety (a current, cleared PAR-Q+), a complete and still valid decision basis
+  with its design-gate token, wger's own limits, and coherence: training days, unit, equipment,
+  a progression wger can express, rests that fit the session, verified citations, a re-entry week
+  after 14+ days off, and no nutrition.
 - `check_decision_citations`: rejects a decision that cites nothing or cites a source that is not
   in the evidence registry, and flags sources that conflict or do not apply to the person.
 - Prompts `nuevo-programa` and `revisar-semana`, which open with the medical notice and walk the

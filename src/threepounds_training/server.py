@@ -1,8 +1,19 @@
+from datetime import date
 from typing import Literal
 
 from mcp.server.mcpserver import MCPServer
 
 from threepounds_training.basis import Assessment, BasisEntry, Value, assess
+from threepounds_training.program import (
+    Base,
+    DesignGate,
+    ExerciseFacts,
+    Program,
+    ProgramCheck,
+    ScreeningResult,
+    design_gate,
+    validate,
+)
 from threepounds_training.prompts import new_program, weekly_review
 from threepounds_training.reevaluation import Scan, Verdict, reevaluate
 from threepounds_training.registry import REGISTRY, Check, Registry, check_citations
@@ -63,6 +74,33 @@ def build_server(registry: Registry | None = None) -> MCPServer:
         question 2 or 7 stops the design and recommends a physician.
         """
         return screen(yes_to_general, yes_to_followup, delay_reasons)
+
+    @server.tool(name="design_gate")
+    def design_gate_tool(basis: list[BasisEntry]) -> DesignGate:
+        """Issue the design-gate token once the person approved the one-screen design.
+
+        The token is tied to the decision basis it was approved for; validate_program refuses
+        a program whose basis has no matching token.
+        """
+        return design_gate(basis)
+
+    @server.tool()
+    def validate_program(
+        program: Program,
+        base: Base,
+        screening: ScreeningResult,
+        today: date,
+        exercise_facts: dict[int, ExerciseFacts],
+    ) -> ProgramCheck:
+        """Decide whether a program may be written to wger, listing every violation.
+
+        Blocks only on safety (PAR-Q+ cleared and current), a complete and still valid
+        decision basis with its design-gate token, wger's own limits, and coherence (training
+        days, unit, equipment, a wger-expressible progression, rests that fit the session,
+        verified citations, re-entry after 14+ days off, no nutrition). exercise_facts holds
+        the wger equipment of each exercise id the program uses.
+        """
+        return validate(program, base, screening, today, exercise_facts, registry)
 
     @server.prompt(name="nuevo-programa", description="Start a new training program safely.")
     def nuevo_programa() -> str:

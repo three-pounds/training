@@ -1,0 +1,283 @@
+import pytest
+from mcp.client.client import Client
+
+from threepounds_training.server import build_server
+
+TODAY = "2026-12-01"
+BASE = {
+    "experience": "intermediate",
+    "equipment": ["Barbell", "Bench", "Cable machine"],
+    "resistance_days_per_week": 2,
+    "minutes_per_session": 60,
+    "goal": "hypertrophy",
+    "unit": "lb",
+    "in_caloric_deficit": False,
+    "last_session_date": "2026-11-28",
+}
+BASIS = [
+    {"name": "experience", "value": "intermediate"},
+    {"name": "resistance_days_per_week", "value": 2},
+    {"name": "minutes_per_session", "value": 60, "tolerance": 10},
+    {"name": "goal", "value": "hypertrophy"},
+]
+SCREENING = {"leaf": "cleared", "on": "2026-06-01", "health_changed_since": False}
+FACTS = {
+    "1": {"equipment": ["Barbell", "Bench"]},
+    "2": {"equipment": ["Cable machine"]},
+    "3": {"equipment": []},
+}
+PROGRESSION = {"operation": "+", "step": "abs", "value": 5, "requirements": ["repetitions"]}
+
+
+def exercise(exercise_id=1, **over):
+    base = {
+        "exercise_id": exercise_id,
+        "sets": 3,
+        "rep_low": 8,
+        "rep_high": 12,
+        "rir": 2,
+        "rest_s": 120,
+        "load": 100,
+        "unit": "lb",
+        "progression": PROGRESSION,
+    }
+    return {**base, **over}
+
+
+def day(name, weekday, blocks=None, is_rest=False):
+    blocks = [] if is_rest else blocks or [[exercise(1)], [exercise(2), exercise(3)]]
+    return {
+        "name": name,
+        "weekday": weekday,
+        "is_rest": is_rest,
+        "blocks": [{"exercises": b} for b in blocks],
+    }
+
+
+async def gate(basis=BASIS):
+    async with Client(build_server()) as client:
+        result = await client.call_tool("design_gate", {"basis": basis})
+    return result.structured_content["token"]
+
+
+async def program(**over):
+    base = {
+        "name": "Bloque 1",
+        "basis": BASIS,
+        "design_gate": await gate(),
+        "days": [day("A", 1), day("Descanso", 2, is_rest=True), day("B", 4)],
+        "citations": [],
+        "periodization": None,
+        "reentry_week1": False,
+    }
+    return {**base, **over}
+
+
+async def validate(prog, base=BASE, screening=SCREENING, today=TODAY, facts=FACTS):
+    async with Client(build_server()) as client:
+        result = await client.call_tool(
+            "validate_program",
+            {
+                "program": prog,
+                "base": base,
+                "screening": screening,
+                "today": today,
+                "exercise_facts": facts,
+            },
+        )
+    return result.structured_content
+
+
+def rules(out):
+    return [v["rule"] for v in out["violations"]]
+
+
+@pytest.mark.anyio
+async def test_a_coherent_program_passes():
+    out = await validate(await program())
+    assert out == {"ok": True, "violations": []}
+
+
+@pytest.mark.anyio
+async def test_h1_a_person_not_cleared_gets_their_screening_leaf_back():
+    out = await validate(await program(), screening={**SCREENING, "leaf": "stop_see_a_doctor"})
+    assert out["ok"] is False
+    assert out["violations"][0]["rule"] == "H1"
+    assert out["violations"][0]["leaf"] == "stop_see_a_doctor"
+
+
+@pytest.mark.anyio
+async def test_h2_a_screening_older_than_a_year_or_after_a_health_change_must_be_redone():
+    old = await validate(await program(), screening={**SCREENING, "on": "2025-11-30"})
+    changed = await validate(await program(), screening={**SCREENING, "health_changed_since": True})
+    for out in (old, changed):
+        assert rules(out) == ["H2"]
+        assert out["violations"][0]["leaf"] == "rescreen"
+    fresh = await validate(await program(), screening={**SCREENING, "on": "2025-12-01"})
+    assert fresh["ok"] is True
+
+
+@pytest.mark.anyio
+async def test_h3_every_missing_base_field_is_named():
+    base = {k: v for k, v in BASE.items() if k not in ("unit", "last_session_date")}
+    out = await validate(await program(), base=base)
+    h3 = [v for v in out["violations"] if v["rule"] == "H3"]
+    assert [v["field"] for v in h3] == ["unit", "last_session_date"]
+
+
+@pytest.mark.anyio
+async def test_h3_no_previous_sessions_is_a_complete_answer():
+    out = await validate(await program(), base={**BASE, "last_session_date": "none"})
+    assert out["ok"] is True
+
+
+@pytest.mark.anyio
+async def test_h4_a_base_that_moved_beyond_tolerance_requires_a_redesign():
+    out = await validate(await program(), base={**BASE, "minutes_per_session": 45})
+    h4 = [v for v in out["violations"] if v["rule"] == "H4"]
+    assert h4 and h4[0]["leaf"] == "redesign_required"
+    assert h4[0]["field"] == "minutes_per_session"
+
+
+@pytest.mark.anyio
+async def test_h5_the_design_gate_token_must_match_the_programs_basis():
+    other = await gate([{"name": "goal", "value": "strength"}])
+    missing = await validate(await program(design_gate=None))
+    forged = await validate(await program(design_gate=other))
+    assert rules(missing) == ["H5"]
+    assert rules(forged) == ["H5"]
+
+
+@pytest.mark.anyio
+async def test_h6_training_days_match_the_base_on_distinct_weekdays_and_rest_days_are_empty():
+    three = await validate(await program(days=[day("A", 1), day("B", 3), day("C", 5)]))
+    same_day = await validate(await program(days=[day("A", 1), day("B", 1)]))
+    busy_rest = await program()
+    busy_rest["days"][1]["blocks"] = [{"exercises": [exercise(1)]}]
+    rest = await validate(busy_rest)
+    assert rules(three) == ["H6"]
+    assert rules(same_day) == ["H6"]
+    assert rules(rest) == ["H6"]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"exercise_id": 99},
+        {"sets": 0},
+        {"sets": 51},
+        {"rep_low": 0},
+        {"rep_low": 12, "rep_high": 8},
+        {"rir": 5},
+        {"rir": 1.25},
+        {"rest_s": 1801},
+        {"max_rest_s": 601},
+        {"load": 3000.5},
+        {"load": 100.125},
+    ],
+)
+async def test_h7_values_outside_wgers_domain_are_refused(over):
+    prog = await program(days=[day("A", 1, [[{**exercise(1), **over}]]), day("B", 4)])
+    assert "H7" in rules(await validate(prog))
+
+
+@pytest.mark.anyio
+async def test_h7_an_empty_rir_and_long_names_follow_wger():
+    empty_rir = await program(days=[day("A", 1, [[exercise(1, rir=None)]]), day("B", 4)])
+    assert (await validate(empty_rir))["ok"] is True
+    long_routine = await validate(await program(name="x" * 26))
+    long_day = await validate(await program(days=[day("y" * 21, 1), day("B", 4)]))
+    assert rules(long_routine) == ["H7"]
+    assert rules(long_day) == ["H7"]
+
+
+@pytest.mark.anyio
+async def test_h8_every_entry_uses_the_base_unit():
+    prog = await program(days=[day("A", 1, [[exercise(1, unit="kg")]]), day("B", 4)])
+    assert rules(await validate(prog)) == ["H8"]
+
+
+@pytest.mark.anyio
+async def test_h9_equipment_outside_the_base_is_refused_but_unknown_equipment_passes():
+    base = {**BASE, "equipment": ["Barbell", "Bench"]}
+    out = await validate(await program(), base=base)
+    assert rules(out) == ["H9", "H9"]
+    assert [v["exercise_id"] for v in out["violations"]] == [2, 2]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "progression",
+    [
+        {"operation": "*", "step": "abs", "value": 5},
+        {"operation": "+", "step": "na", "value": 5},
+        {"operation": "-", "step": "percent", "value": 0},
+        {"operation": "+", "step": "abs", "value": 5, "requirements": ["mood"]},
+    ],
+)
+async def test_h10_a_declared_progression_wger_cannot_express_is_refused(progression):
+    prog = await program(days=[day("A", 1, [[exercise(1, progression=progression)]]), day("B", 4)])
+    assert rules(await validate(prog)) == ["H10"]
+
+
+@pytest.mark.anyio
+async def test_h10_no_progression_and_a_replace_rule_both_pass():
+    none = await program(days=[day("A", 1, [[exercise(1, progression=None)]]), day("B", 4)])
+    replace = {"operation": "r", "step": "na", "value": 90}
+    reset = await program(days=[day("A", 1, [[exercise(1, progression=replace)]]), day("B", 4)])
+    assert (await validate(none))["ok"] is True
+    assert (await validate(reset))["ok"] is True
+
+
+@pytest.mark.anyio
+async def test_h11_rests_alone_must_fit_in_the_session_counting_a_superset_once():
+    # 3 blocks x (5 - 1) rounds x 300 s = 3600 s > 30 min.
+    heavy = [[exercise(1, sets=5, rest_s=300)] for _ in range(3)]
+    out = await validate(
+        await program(days=[day("A", 1, heavy), day("B", 4)]),
+        base={**BASE, "minutes_per_session": 30},
+        facts=FACTS,
+    )
+    assert "H11" in rules(out)
+    # A superset of two 4-set exercises with 600 s rests: 3 rounds x 600 s = 30 min, fits 30.
+    superset = [[exercise(1, sets=4, rest_s=600), exercise(2, sets=4, rest_s=600)]]
+    fits = await program(days=[day("A", 1, superset), day("B", 4, superset)])
+    out = await validate(fits, base={**BASE, "minutes_per_session": 30})
+    assert "H11" not in rules(out)
+
+
+@pytest.mark.anyio
+async def test_h12_citations_must_exist_with_their_firmness_and_periodization_must_cite():
+    unknown = await validate(
+        await program(citations=[{"source": "made-up-2030", "firmness": "position_stand"}])
+    )
+    wrong = await validate(
+        await program(
+            citations=[{"source": "professional-decision-order", "firmness": "position_stand"}]
+        )
+    )
+    uncited = await validate(await program(periodization={"model": "block", "citation": None}))
+    assert rules(unknown) == ["H12"]
+    assert rules(wrong) == ["H12"]
+    assert rules(uncited) == ["H12"]
+
+
+@pytest.mark.anyio
+async def test_h13_after_two_weeks_off_week_one_is_a_re_entry():
+    base = {**BASE, "last_session_date": "2026-11-17"}
+    assert rules(await validate(await program(), base=base)) == ["H13"]
+    assert (await validate(await program(reentry_week1=True), base=base))["ok"] is True
+
+
+@pytest.mark.anyio
+async def test_h14_a_program_never_carries_nutrition():
+    out = await validate(await program(nutrition={"protein_g": 180}))
+    assert rules(out) == ["H14"]
+
+
+@pytest.mark.anyio
+async def test_all_violations_come_back_in_rule_order():
+    prog = await program(name="x" * 26, nutrition={"kcal": 2000}, design_gate=None)
+    out = await validate(prog, screening={**SCREENING, "leaf": "delay"})
+    assert rules(out) == ["H1", "H5", "H7", "H14"]
