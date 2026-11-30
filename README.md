@@ -37,9 +37,11 @@ model keys. It exposes:
 
 ## Safety: a single layer
 
-Safety here is one layer: the screening above and the method. There is no second check in the
-tool that writes to wger, and none exists until wger accepts one upstream. This version does not
-write to wger at all. The AGPL "no warranty" clause protects the author, not someone who hosts
+Safety here is one layer: the screening above and the method. There is no second check in wger
+itself, and none exists until wger accepts one upstream. The only path that writes a routine is
+`scripts/write_program.py`, which runs `validate_program` first and writes nothing when it reports
+a violation; keep the wger MCP server's routine-writing tools off so the client cannot go around
+it. The AGPL "no warranty" clause protects the author, not someone who hosts
 this service for other people.
 
 ## Supported clients
