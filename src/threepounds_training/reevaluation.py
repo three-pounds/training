@@ -9,6 +9,7 @@ Leaf = Literal[
     "rescan_standardized",
     "insufficient_evidence",
     "reduce_deficit",
+    "fat_stalled",
     "hold_course",
     "raise_protein",
     "review_methodology",
@@ -21,6 +22,7 @@ MIN_PROTEIN_G_PER_KG_FFM = 2.3
 ISSN_2017 = "issn-2017-diets-and-body-composition"
 INBODY_770 = "inbody-770-reliability-2024"
 PRACTICE_ORDER = "professional-decision-order"
+FAT_STALL = "fat-stall-no-deficit"
 
 
 class Citation(BaseModel):
@@ -81,6 +83,15 @@ def reevaluate(
             "Body weight is falling faster than the supported weekly rate.",
             handoff="nutrition",
             evidence=[ISSN_2017],
+        )
+    fat_drop = (first.weight_kg - first.lean_kg) - (last.weight_kg - last.lean_kg)
+    if fat_drop <= 0:
+        return _verdict(
+            "fat_stalled",
+            "Fat mass did not fall between the first and last scan: the energy deficit is not "
+            "there. Check nutrition; do not add training volume or load to compensate.",
+            handoff="nutrition",
+            evidence=[FAT_STALL],
         )
     lean_drop = first.lean_kg - last.lean_kg
     if lean_drop <= 0:

@@ -47,6 +47,15 @@ REGISTRY: Registry = {
             firmness="single_study",
         ),
         Entry(
+            id="fat-stall-no-deficit",
+            claim=(
+                "If fat mass does not fall across scans, the energy deficit is not real; the "
+                "lever is nutrition, not more training volume or load. A practice rule, not a "
+                "published guideline."
+            ),
+            firmness="inference",
+        ),
+        Entry(
             id="professional-decision-order",
             claim=(
                 "Reevaluation order: verify the scan, loss rate, protein, strength, then "
