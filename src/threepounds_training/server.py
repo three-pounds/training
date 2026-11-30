@@ -79,8 +79,9 @@ def build_server(registry: Registry | None = None) -> MCPServer:
     def design_gate_tool(basis: list[BasisEntry]) -> DesignGate:
         """Issue the design-gate token once the person approved the one-screen design.
 
-        The token is tied to the decision basis it was approved for; validate_program refuses
-        a program whose basis has no matching token.
+        The token binds a program to the decision basis it was approved for, and
+        validate_program refuses a program whose basis has no matching token. It does not prove
+        the approval by itself: ask the person before calling it.
         """
         return design_gate(basis)
 

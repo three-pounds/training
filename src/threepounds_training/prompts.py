@@ -15,7 +15,9 @@ decision basis or a source from memory or from earlier sessions; if you do not h
    week they lift (cardio and swim days apart), minutes per session, goal, injuries,
    preferences, whether they are in a caloric deficit, the date of their last training session
    (or that they have none), and whether they want kg or lb (use the unit in their wger profile
-   if the wger server is connected; never assume one). Keep the date they completed the PAR-Q+.
+   if the wger server is connected; never assume one). Record their equipment with the exact
+   equipment names wger uses (list them with the wger equipment tools), because the engine
+   compares those names. Keep the date they completed the PAR-Q+.
 3. Evidence. Every decision you propose must cite entries from the evidence registry. Before
    presenting a decision, call check_decision_citations with its citations and the person's
    tags, and fix or drop anything it flags. If the registry has no entry for a decision, say

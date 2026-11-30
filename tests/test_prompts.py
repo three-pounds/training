@@ -24,3 +24,11 @@ async def test_a_new_program_is_gated_validated_and_written_only_by_the_script()
         assert step in text
     assert "does not write to wger" not in text
     assert "never call the wger tools that create or change routines" in text.lower()
+
+
+@pytest.mark.anyio
+async def test_the_interview_records_equipment_with_wger_names():
+    async with Client(build_server()) as client:
+        result = await client.get_prompt("nuevo-programa")
+    text = " ".join(result.messages[0].content.text.split())
+    assert "exact equipment names wger uses" in text

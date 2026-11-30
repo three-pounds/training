@@ -204,3 +204,29 @@ def test_a_rest_day_on_a_training_weekday_is_refused_not_dropped():
     assert code == 1
     assert [v["rule"] for v in report["violations"]] == ["H6"]
     assert wger.calls == []
+
+
+class FailingWger(FakeWger):
+    def __init__(self, fail_at):
+        super().__init__()
+        self.fail_at = fail_at
+        self.deleted = []
+
+    def __call__(self, path, body):
+        if len(self.calls) + 1 == self.fail_at:
+            raise RuntimeError("wger went away")
+        return super().__call__(path, body)
+
+    def delete(self, path):
+        self.deleted.append(path)
+
+
+def test_a_write_that_fails_halfway_deletes_the_partial_routine():
+    wger = FailingWger(fail_at=5)
+    try:
+        wp.run(payload(), FACTS, post=wger, delete=wger.delete)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("the failure was swallowed")
+    assert wger.deleted == ["routine/1/"]

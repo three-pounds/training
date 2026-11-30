@@ -10,7 +10,8 @@ training day falls on its weekday; weekdays without training become rest days. E
 its sets, repetitions (and a maximum when the range is open), RIR, rest and load, and a declared
 progression becomes a weight rule from week 2 on, gated on its requirements across all sets.
 
-Nothing is written without --apply. Deloads are scheduled afterwards with add_deload.py.
+Nothing is written without --apply. If a write fails halfway, the partial routine is deleted.
+Deloads are scheduled afterwards with add_deload.py.
 
     uv run python scripts/write_program.py --program PROGRAM.json --env ACCOUNT.env
 """
@@ -151,8 +152,18 @@ def plan_routine(payload: Payload, start: date, weeks: int) -> dict:
     return {"routine": routine, "days": days}
 
 
-def apply_plan(plan: dict, post) -> int:
+def apply_plan(plan: dict, post, delete=None) -> int:
     routine_id = post("routine/", plan["routine"])["id"]
+    try:
+        _write_days(plan, post, routine_id)
+    except Exception:
+        if delete is not None:
+            delete(f"routine/{routine_id}/")
+        raise
+    return routine_id
+
+
+def _write_days(plan: dict, post, routine_id: int) -> None:
     for d in plan["days"]:
         day_id = post("day/", {**d["body"], "routine": routine_id})["id"]
         for s in d["slots"]:
@@ -161,10 +172,9 @@ def apply_plan(plan: dict, post) -> int:
                 entry_id = post("slot-entry/", {**e["body"], "slot": slot_id})["id"]
                 for path, body in e["configs"]:
                     post(path, {**body, "slot_entry": entry_id})
-    return routine_id
 
 
-def run(data: dict, facts: dict, post=None, weeks: int = 12) -> tuple[int, dict]:
+def run(data: dict, facts: dict, post=None, weeks: int = 12, delete=None) -> tuple[int, dict]:
     payload = parse(data)
     known = {int(k): ExerciseFacts.model_validate(v) for k, v in facts.items()}
     check = validate(
@@ -179,7 +189,7 @@ def run(data: dict, facts: dict, post=None, weeks: int = 12) -> tuple[int, dict]
     report = {"routine": plan["routine"], "days": len(plan["days"]), "entries": entries}
     report["warnings"] = warnings
     if post is not None:
-        report["routine_id"] = apply_plan(plan, post)
+        report["routine_id"] = apply_plan(plan, post, delete)
     return 0, report
 
 
@@ -216,7 +226,10 @@ def main(argv: list[str]) -> int:
     def post(path, body):
         return request(base, key, "POST", path, body)
 
-    code, report = run(data, facts, post if args.apply else None, args.weeks)
+    def delete(path):
+        return request(base, key, "DELETE", path)
+
+    code, report = run(data, facts, post if args.apply else None, args.weeks, delete)
     print(json.dumps(report, indent=2, ensure_ascii=False))
     if code:
         print("\nRefused: the engine reported violations; nothing was written.")

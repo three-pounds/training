@@ -21,7 +21,9 @@ model keys. It exposes:
 - `reevaluate_body_composition`: decides the next step after body-composition scans in a fixed
   order (verify the scan, loss rate, fat that did not fall, protein, strength, methodology last).
   Nutrition findings are handed off, never prescribed.
-- `design_gate`: issues the token for a decision basis once you approved the one-screen design.
+- `design_gate`: issues a token tied to the decision basis of the one-screen design you approved.
+  It binds the program to that basis; it does not prove the approval by itself, which the
+  `nuevo-programa` prompt asks for.
 - `validate_program`: decides whether a program may be written to wger and lists every violation.
   It blocks only on safety (a current, cleared PAR-Q+), a complete and still valid decision basis
   with its design-gate token, wger's own limits, and coherence: training days, unit, equipment,
