@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from threepounds_training.basis import BasisEntry, assess
-from threepounds_training.registry import Registry
+from threepounds_training.registry import Firmness, Registry
 
 SCREENING_VALID_DAYS = 365
 REENTRY_AFTER_DAYS = 14
@@ -21,6 +21,17 @@ PROGRESSION_OPERATIONS = {"+", "-", "r"}
 PROGRESSION_STEPS = {"abs", "percent"}
 REQUIREMENT_RULES = {"weight", "repetitions", "rir", "rest", "max_weight", "max_repetitions"}
 NUTRITION_KEYS = {"nutrition", "diet", "calories", "kcal", "protein", "macros", "meals"}
+WORK_S_PER_SET = 40
+MAJOR_GROUPS = ("Chest", "Lats", "Shoulders", "Quads", "Hamstrings", "Glutes")
+SECONDARY_WEIGHT = 0.5
+HYPERTROPHY_MIN_WEEKLY_SETS = 10
+MAX_WEEKLY_SETS = 20
+MIN_SESSIONS = 2
+STRENGTH_REP_CEILING = 8
+MIN_SETS = 2
+DELOAD_WEEKS = (4, 8)
+MAX_INCREMENT = 0.10
+MIN_REST_MULTI_JOINT_S = 60
 BASE_FIELDS = (
     "experience",
     "equipment",
@@ -52,6 +63,8 @@ class ScreeningResult(BaseModel):
 
 class ExerciseFacts(BaseModel):
     equipment: list[str] = []
+    muscles: list[str] = []
+    muscles_secondary: list[str] = []
 
 
 class Progression(BaseModel):
@@ -95,6 +108,11 @@ class Periodization(BaseModel):
     citation: str | None = None
 
 
+class Deload(BaseModel):
+    every_weeks: int
+    type: str
+
+
 class Program(BaseModel):
     model_config = ConfigDict(extra="allow")
 
@@ -105,6 +123,7 @@ class Program(BaseModel):
     citations: list[Citation] = []
     periodization: Periodization | None = None
     reentry_week1: bool = False
+    deload: Deload | None = None
 
 
 class Violation(BaseModel):
@@ -116,9 +135,19 @@ class Violation(BaseModel):
     exercise_id: int | None = None
 
 
+class ProgramWarning(BaseModel):
+    rule: str
+    detail: str
+    firmness: Firmness
+    day: str | None = None
+    exercise_id: int | None = None
+    muscle: str | None = None
+
+
 class ProgramCheck(BaseModel):
     ok: bool
     violations: list[Violation]
+    warnings: list[ProgramWarning] = []
 
 
 class DesignGate(BaseModel):
@@ -316,4 +345,169 @@ def validate(
     if extra:
         add("H14", f"The program carries nutrition fields: {', '.join(extra)}.")
 
-    return ProgramCheck(ok=not out, violations=out)
+    return ProgramCheck(ok=not out, violations=out, warnings=_warnings(program, base, facts))
+
+
+def _multi_joint(f: ExerciseFacts | None) -> bool:
+    return f is not None and len(f.muscles) + len(f.muscles_secondary) >= 2
+
+
+def _weekly_sets(program: Program, facts: dict[int, ExerciseFacts]) -> dict[str, float]:
+    sets: dict[str, float] = {}
+    for d, ex in _entries(program):
+        if d.is_rest or ex.exercise_id not in facts:
+            continue
+        f = facts[ex.exercise_id]
+        for muscle in f.muscles:
+            sets[muscle] = sets.get(muscle, 0) + ex.sets
+        for muscle in f.muscles_secondary:
+            sets[muscle] = sets.get(muscle, 0) + ex.sets * SECONDARY_WEIGHT
+    return sets
+
+
+def _increment(ex: Exercise) -> float | None:
+    p = ex.progression
+    if p is None or p.operation != "+":
+        return None
+    if p.step == "percent":
+        return p.value / 100
+    if p.step == "abs" and ex.load:
+        return p.value / ex.load
+    return None
+
+
+def _warnings(
+    program: Program, base: Base, facts: dict[int, ExerciseFacts]
+) -> list[ProgramWarning]:
+    out: list[ProgramWarning] = []
+
+    def add(rule, detail, firmness, **where):
+        out.append(ProgramWarning(rule=rule, detail=detail, firmness=firmness, **where))
+
+    training = [d for d in program.days if not d.is_rest]
+    weekly = _weekly_sets(program, facts)
+
+    if base.goal == "hypertrophy":
+        for muscle in MAJOR_GROUPS:
+            if 0 < weekly.get(muscle, 0) < HYPERTROPHY_MIN_WEEKLY_SETS:
+                add(
+                    "W1",
+                    f"{muscle}: {weekly[muscle]:g} weekly sets; hypertrophy responds to 10 or more "
+                    "(ACSM 2026; counting secondary muscles as half is an inference).",
+                    "inference",
+                    muscle=muscle,
+                )
+    for muscle, count in sorted(weekly.items()):
+        if count > MAX_WEEKLY_SETS:
+            add(
+                "W2",
+                f"{muscle}: {count:g} weekly sets; returns flatten around 18-20.",
+                "inference",
+                muscle=muscle,
+            )
+
+    if len(training) < MIN_SESSIONS:
+        add("W3", "Fewer than 2 sessions per week (ACSM 2026).", "position_stand")
+    for muscle in MAJOR_GROUPS:
+        if weekly.get(muscle, 0) == 0:
+            add("W3", f"{muscle} gets no sets in the week.", "position_stand", muscle=muscle)
+
+    if base.goal == "strength":
+        heavy = any(
+            _multi_joint(facts.get(ex.exercise_id)) and ex.rep_high <= STRENGTH_REP_CEILING
+            for _, ex in _entries(program)
+        )
+        if not heavy:
+            add(
+                "W4",
+                "No multi-joint lift tops out at 8 reps or fewer, a proxy for loads of at least "
+                "80% of 1RM (ACSM 2026; the rep proxy is an inference).",
+                "inference",
+            )
+
+    for d, ex in _entries(program):
+        if ex.sets < MIN_SETS:
+            add(
+                "W5",
+                "Fewer than 2 sets (ACSM 2026).",
+                "position_stand",
+                day=d.name,
+                exercise_id=ex.exercise_id,
+            )
+
+    if base.minutes_per_session is not None:
+        budget = base.minutes_per_session * 60
+        for d in training:
+            estimate = 0
+            for b in d.blocks:
+                if not b.exercises:
+                    continue
+                rounds = max(e.sets for e in b.exercises)
+                rest = max(e.rest_s for e in b.exercises)
+                estimate += rounds * len(b.exercises) * WORK_S_PER_SET + (rounds - 1) * rest
+            if estimate > budget:
+                add(
+                    "W6",
+                    f"Estimated {estimate} s with {WORK_S_PER_SET} s per set, more than the "
+                    f"{budget} s session.",
+                    "inference",
+                    day=d.name,
+                )
+
+    lo, hi = DELOAD_WEEKS
+    if program.deload is None:
+        add("W7", "No deload declared; common practice is every 4-8 weeks.", "inference")
+    elif not lo <= program.deload.every_weeks <= hi:
+        add(
+            "W7",
+            f"Deload every {program.deload.every_weeks} weeks; common practice is 4-8.",
+            "inference",
+        )
+
+    if base.in_caloric_deficit and program.deload and program.deload.type != "intensity":
+        add("W8", "In a deficit the method prefers an intensity deload.", "inference")
+
+    for d, ex in _entries(program):
+        increment = _increment(ex)
+        if increment is not None and increment > MAX_INCREMENT:
+            add(
+                "W9",
+                f"Increment of {increment:.0%} of the load, above 10%.",
+                "inference",
+                day=d.name,
+                exercise_id=ex.exercise_id,
+            )
+
+    if base.goal == "hypertrophy":
+        for d, ex in _entries(program):
+            if _multi_joint(facts.get(ex.exercise_id)) and ex.rest_s < MIN_REST_MULTI_JOINT_S:
+                add(
+                    "W10",
+                    "Rest under 60 s on a multi-joint lift.",
+                    "inference",
+                    day=d.name,
+                    exercise_id=ex.exercise_id,
+                )
+
+    for d, ex in _entries(program):
+        f = facts.get(ex.exercise_id)
+        if f is not None and not f.equipment:
+            add(
+                "W11",
+                "wger lists no equipment for this exercise: check it is available.",
+                "inference",
+                day=d.name,
+                exercise_id=ex.exercise_id,
+            )
+
+    for d, ex in _entries(program):
+        if ex.progression is None:
+            add(
+                "W12",
+                "No progression declared; long-term progress likely needs one (ACSM 2026).",
+                "inference",
+                day=d.name,
+                exercise_id=ex.exercise_id,
+            )
+
+    return out

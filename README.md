@@ -26,7 +26,10 @@ model keys. It exposes:
   It blocks only on safety (a current, cleared PAR-Q+), a complete and still valid decision basis
   with its design-gate token, wger's own limits, and coherence: training days, unit, equipment,
   a progression wger can express, rests that fit the session, verified citations, a re-entry week
-  after 14+ days off, and no nutrition.
+  after 14+ days off, and no nutrition. Evidence-based checks only warn, each with its firmness:
+  weekly sets per major muscle group, sessions per week, a heavy multi-joint lift for strength,
+  sets per exercise, estimated session time, deload cadence and type, increments above 10%, short
+  rests on multi-joint lifts, exercises wger lists without equipment, and missing progressions.
 - `check_decision_citations`: rejects a decision that cites nothing or cites a source that is not
   in the evidence registry, and flags sources that conflict or do not apply to the person.
 - Prompts `nuevo-programa` and `revisar-semana`, which open with the medical notice and walk the

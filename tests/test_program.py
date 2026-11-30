@@ -95,7 +95,8 @@ def rules(out):
 @pytest.mark.anyio
 async def test_a_coherent_program_passes():
     out = await validate(await program())
-    assert out == {"ok": True, "violations": []}
+    assert out["ok"] is True
+    assert out["violations"] == []
 
 
 @pytest.mark.anyio
@@ -281,3 +282,127 @@ async def test_all_violations_come_back_in_rule_order():
     prog = await program(name="x" * 26, nutrition={"kcal": 2000}, design_gate=None)
     out = await validate(prog, screening={**SCREENING, "leaf": "delay"})
     assert rules(out) == ["H1", "H5", "H7", "H14"]
+
+
+MUSCLES = {
+    "1": {
+        "equipment": ["Barbell", "Bench"],
+        "muscles": ["Chest"],
+        "muscles_secondary": ["Triceps"],
+    },
+    "2": {"equipment": ["Cable machine"], "muscles": ["Lats"], "muscles_secondary": ["Biceps"]},
+    "3": {"equipment": [], "muscles": ["Shoulders"], "muscles_secondary": []},
+}
+
+
+def warnings(out, rule=None):
+    found = out["warnings"]
+    return [w for w in found if w["rule"] == rule] if rule else [w["rule"] for w in found]
+
+
+async def warn(prog, base=BASE):
+    return await validate(prog, base=base, facts=MUSCLES)
+
+
+async def program_for(goal, days, **over):
+    basis = [{"name": "goal", "value": goal}]
+    return await program(basis=basis, design_gate=await gate(basis), days=days, **over)
+
+
+@pytest.mark.anyio
+async def test_w1_hypertrophy_under_ten_weekly_sets_per_major_group_warns():
+    out = await warn(await program())
+    chest = [w for w in warnings(out, "W1") if w["muscle"] == "Chest"]
+    assert chest and chest[0]["firmness"] == "inference"
+    five = [[exercise(1, sets=5)], [exercise(2), exercise(3)]]
+    out = await warn(await program(days=[day("A", 1, five), day("B", 4, five)]))
+    assert "Chest" not in [w["muscle"] for w in warnings(out, "W1")]
+    assert "Triceps" not in [w["muscle"] for w in warnings(out, "W2")]
+
+
+@pytest.mark.anyio
+async def test_w2_more_than_twenty_weekly_sets_for_a_group_warns():
+    heavy = [[exercise(1, sets=6)] for _ in range(2)]
+    out = await warn(await program(days=[day("A", 1, heavy), day("B", 4, heavy)]))
+    assert [w["muscle"] for w in warnings(out, "W2")] == ["Chest"]
+
+
+@pytest.mark.anyio
+async def test_w3_fewer_than_two_sessions_or_a_major_group_without_sets_warns():
+    one_day = await program(days=[day("A", 1)])
+    out = await warn(one_day, base={**BASE, "resistance_days_per_week": 1})
+    w3 = warnings(out, "W3")
+    assert any(w["muscle"] is None for w in w3)
+    assert "Quads" in [w["muscle"] for w in w3]
+    assert w3[0]["firmness"] == "position_stand"
+
+
+@pytest.mark.anyio
+async def test_w4_a_strength_goal_without_a_heavy_multi_joint_lift_warns():
+    light = await program_for("strength", [day("A", 1), day("B", 4)])
+    assert warnings(await warn(light, base={**BASE, "goal": "strength"}), "W4")
+    heavy_days = [day("A", 1, [[exercise(1, rep_low=4, rep_high=6)]]), day("B", 4)]
+    heavy = await program_for("strength", heavy_days)
+    assert not warnings(await warn(heavy, base={**BASE, "goal": "strength"}), "W4")
+
+
+@pytest.mark.anyio
+async def test_w5_a_single_set_exercise_warns():
+    out = await warn(await program(days=[day("A", 1, [[exercise(1, sets=1)]]), day("B", 4)]))
+    w5 = warnings(out, "W5")
+    assert [w["exercise_id"] for w in w5] == [1]
+    assert w5[0]["firmness"] == "position_stand"
+
+
+@pytest.mark.anyio
+async def test_w6_an_estimated_session_longer_than_the_minutes_warns():
+    # Day A: 3 x 40 + 2 x 120 = 360 s, then a superset 3 x 80 + 2 x 120 = 480 s: 840 s > 600 s.
+    out = await warn(await program(), base={**BASE, "minutes_per_session": 10})
+    assert "H11" not in rules(out)
+    assert [w["day"] for w in warnings(out, "W6")] == ["A", "B"]
+
+
+@pytest.mark.anyio
+async def test_w7_a_missing_deload_or_one_outside_four_to_eight_weeks_warns():
+    assert warnings(await warn(await program()), "W7")
+    rare = await program(deload={"every_weeks": 10, "type": "intensity"})
+    assert warnings(await warn(rare), "W7")
+    usual = await program(deload={"every_weeks": 6, "type": "intensity"})
+    assert not warnings(await warn(usual), "W7")
+
+
+@pytest.mark.anyio
+async def test_w8_in_a_deficit_a_deload_that_is_not_of_intensity_warns():
+    prog = await program(deload={"every_weeks": 6, "type": "volume"})
+    assert warnings(await warn(prog, base={**BASE, "in_caloric_deficit": True}), "W8")
+    assert not warnings(await warn(prog), "W8")
+
+
+@pytest.mark.anyio
+async def test_w9_an_increment_above_ten_percent_of_the_load_warns():
+    big = {"operation": "+", "step": "abs", "value": 5, "requirements": ["repetitions"]}
+    pct = {"operation": "+", "step": "percent", "value": 15}
+    days = [day("A", 1, [[exercise(1, load=30, progression=big)], [exercise(2, progression=pct)]])]
+    out = await warn(await program(days=days + [day("B", 4)]))
+    assert [w["exercise_id"] for w in warnings(out, "W9")] == [1, 2]
+
+
+@pytest.mark.anyio
+async def test_w10_hypertrophy_rest_under_a_minute_on_a_multi_joint_lift_warns():
+    days = [day("A", 1, [[exercise(1, rest_s=45)], [exercise(3, rest_s=45)]]), day("B", 4)]
+    out = await warn(await program(days=days))
+    assert [w["exercise_id"] for w in warnings(out, "W10")] == [1]
+
+
+@pytest.mark.anyio
+async def test_w11_an_exercise_without_equipment_in_wger_warns():
+    out = await warn(await program())
+    assert sorted({w["exercise_id"] for w in warnings(out, "W11")}) == [3]
+
+
+@pytest.mark.anyio
+async def test_w12_an_exercise_without_progression_warns_and_still_passes():
+    days = [day("A", 1, [[exercise(1, progression=None)]]), day("B", 4)]
+    out = await warn(await program(days=days))
+    assert out["ok"] is True
+    assert [w["exercise_id"] for w in warnings(out, "W12")] == [1]
