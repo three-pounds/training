@@ -292,6 +292,7 @@ MUSCLES = {
     },
     "2": {"equipment": ["Cable machine"], "muscles": ["Lats"], "muscles_secondary": ["Biceps"]},
     "3": {"equipment": [], "muscles": ["Shoulders"], "muscles_secondary": []},
+    "4": {"equipment": ["Pull-up bar"], "muscles": ["Lats"], "muscles_secondary": ["Biceps"]},
 }
 
 
@@ -406,6 +407,29 @@ async def test_w12_an_exercise_without_progression_warns_and_still_passes():
     out = await warn(await program(days=days))
     assert out["ok"] is True
     assert [w["exercise_id"] for w in warnings(out, "W12")] == [1]
+
+
+@pytest.mark.anyio
+async def test_w13_a_weight_progression_without_a_starting_load_warns():
+    replace = {"operation": "r", "step": "abs", "value": 50, "requirements": []}
+    blocks = [
+        [exercise(1, load=None)],
+        [exercise(2, load=None, progression=replace)],
+        [exercise(3, load=None, progression=None)],
+    ]
+    out = await warn(await program(days=[day("A", 1, blocks), day("B", 4)]))
+    assert out["ok"] is True
+    assert [w["exercise_id"] for w in warnings(out, "W13")] == [1]
+
+
+@pytest.mark.anyio
+async def test_w14_a_weight_progression_on_a_bodyweight_exercise_without_added_load_warns():
+    blocks = [[exercise(4, load=None)], [exercise(4, load=25)]]
+    base = {**BASE, "equipment": BASE["equipment"] + ["Pull-up bar"]}
+    out = await warn(await program(days=[day("A", 1, blocks), day("B", 4)]), base=base)
+    assert out["ok"] is True
+    assert [w["exercise_id"] for w in warnings(out, "W14")] == [4]
+    assert warnings(out, "W13") == []
 
 
 DESIGN_SOURCES = [
