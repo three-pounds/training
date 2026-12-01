@@ -19,8 +19,19 @@ model keys. It exposes:
 - `assess_decision_basis`: checks whether the variables that justified a program's methodology
   still hold. If one moved beyond its tolerance, only a full redesign is allowed, never a patch.
 - `reevaluate_body_composition`: decides the next step after body-composition scans in a fixed
-  order (verify the scan, loss rate, protein, strength, methodology last). Nutrition findings are
-  handed off, never prescribed.
+  order (verify the scan, loss rate, fat that did not fall, protein, strength, methodology last).
+  Nutrition findings are handed off, never prescribed.
+- `design_gate`: issues a token tied to the decision basis of the one-screen design you approved.
+  It binds the program to that basis; it does not prove the approval by itself, which the
+  `nuevo-programa` prompt asks for.
+- `validate_program`: decides whether a program may be written to wger and lists every violation.
+  It blocks only on safety (a current, cleared PAR-Q+), a complete and still valid decision basis
+  with its design-gate token, wger's own limits, and coherence: training days, unit, equipment,
+  a progression wger can express, rests that fit the session, verified citations, a re-entry week
+  after 14+ days off, and no nutrition. Evidence-based checks only warn, each with its firmness:
+  weekly sets per major muscle group, sessions per week, a heavy multi-joint lift for strength,
+  sets per exercise, estimated session time, deload cadence and type, increments above 10%, short
+  rests on multi-joint lifts, exercises wger lists without equipment, and missing progressions.
 - `check_decision_citations`: rejects a decision that cites nothing or cites a source that is not
   in the evidence registry, and flags sources that conflict or do not apply to the person.
 - Prompts `nuevo-programa` and `revisar-semana`, which open with the medical notice and walk the
@@ -28,9 +39,11 @@ model keys. It exposes:
 
 ## Safety: a single layer
 
-Safety here is one layer: the screening above and the method. There is no second check in the
-tool that writes to wger, and none exists until wger accepts one upstream. This version does not
-write to wger at all. The AGPL "no warranty" clause protects the author, not someone who hosts
+Safety here is one layer: the screening above and the method. There is no second check in wger
+itself, and none exists until wger accepts one upstream. The only path that writes a routine is
+`scripts/write_program.py`, which runs `validate_program` first and writes nothing when it reports
+a violation; keep the wger MCP server's routine-writing tools off so the client cannot go around
+it. The AGPL "no warranty" clause protects the author, not someone who hosts
 this service for other people.
 
 ## Supported clients

@@ -11,20 +11,33 @@ decision basis or a source from memory or from earlier sessions; if you do not h
    answer was yes, and whether they are ill, pregnant, or their health has changed. Never write
    out or paraphrase the PAR-Q+ questions. Call screen_readiness with those answers. If
    may_design is false, stop: relay next_step and do not design anything.
-2. Interview. Ask only what you still need: training experience, equipment, days per week,
-   minutes per session, goal, injuries, preferences, and whether they want kg or lb (use the
-   unit in their wger profile if the wger server is connected; never assume one).
+2. Interview. Ask only what you still need: training experience, equipment, how many days a
+   week they lift (cardio and swim days apart), minutes per session, goal, injuries,
+   preferences, whether they are in a caloric deficit, the date of their last training session
+   (or that they have none), and whether they want kg or lb (use the unit in their wger profile
+   if the wger server is connected; never assume one). Record their equipment with the exact
+   equipment names wger uses (list them with the wger equipment tools), because the engine
+   compares those names. Keep the date they completed the PAR-Q+.
 3. Evidence. Every decision you propose must cite entries from the evidence registry. Before
    presenting a decision, call check_decision_citations with its citations and the person's
    tags, and fix or drop anything it flags. If the registry has no entry for a decision, say
    plainly that you have no verified evidence for it and do not present it as evidence-based.
 4. Design gate. Do not build a full program until the user approves a one-screen summary: goal,
-   split, days per week, minutes, constraints.
-5. Record the variables that justify the chosen methodology (goal, experience level and any
-   measured value the choice depends on), each with a tolerance, so they can be checked later
-   with assess_decision_basis.
-6. In this version the coach does not write to wger. Present the plan to the user and do not
-   call wger write tools.
+   split, days per week, minutes, constraints. Record the variables that justify the chosen
+   methodology (goal, experience level and any measured value the choice depends on), each with
+   a tolerance, and once the user approves, call design_gate with them and keep its token.
+5. Build the program in the shape validate_program takes: each training day on its weekday,
+   blocks of exercises (two or more in a block is a superset) with their wger exercise id, sets,
+   rep range, RIR, rest, starting load in the user's unit and, if you propose one, a progression
+   wger can run. Read each exercise's equipment and muscles from wger as exercise_facts.
+6. Validate. Call validate_program with the program, the decision base, the screening result
+   and today's date. Fix every violation and validate again; never write a program that has one.
+   Show each warning with its basis and firmness and let the user decide.
+7. Write. Never call the wger tools that create or change routines. Save the program, base,
+   screening and today's date to a JSON file and run scripts/write_program.py from the
+   three-pounds training project with --program FILE and the user's wger account file: first
+   without --apply to show the plan, then with --apply once the user confirms. The script
+   validates again and refuses to write a program the engine rejects.
 """
 
 WEEKLY_REVIEW = f"""{{notice}}

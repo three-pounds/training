@@ -56,6 +56,50 @@ REGISTRY: Registry = {
             firmness="inference",
         ),
         Entry(
+            id="acsm-2026-resistance-training",
+            claim=(
+                "ACSM position stand (Currier et al. 2026, MSSE 58(4):851-872): hypertrophy "
+                "rises with volume (10 or more weekly sets); strength with 2-3 sets per session, "
+                "2 or more sessions a week and loads of at least 80% 1RM; training to failure and "
+                "periodization did not consistently change outcomes; healthy adults should "
+                "train progressively."
+            ),
+            firmness="position_stand",
+        ),
+        Entry(
+            id="parq-plus-12-month-validity",
+            claim=(
+                "PAR-Q+ clearance is valid for 12 months, or until the person's condition "
+                "changes (Bredin et al. 2013, Can Fam Physician; the official form)."
+            ),
+            firmness="position_stand",
+        ),
+        Entry(
+            id="plotkin-2022-load-vs-reps",
+            claim=(
+                "Progressing by adding load or by adding repetitions gave similar strength and "
+                "hypertrophy over 8 weeks (Plotkin et al. 2022, PeerJ 10:e14142)."
+            ),
+            firmness="single_study",
+        ),
+        Entry(
+            id="coleman-2024-training-break",
+            claim=(
+                "A one-week full break in the middle of 9 weeks lowered strength gains and did "
+                "not change hypertrophy (Coleman et al. 2024, PeerJ 12:e16777)."
+            ),
+            firmness="single_study",
+        ),
+        Entry(
+            id="rogerson-2024-deload-practice",
+            claim=(
+                "Surveyed strength athletes deload about every 5.6 weeks for about 6.4 days, "
+                "mostly on a fixed schedule (Rogerson et al. 2024, Sports Med Open); practice, "
+                "not an outcome trial."
+            ),
+            firmness="single_study",
+        ),
+        Entry(
             id="professional-decision-order",
             claim=(
                 "Reevaluation order: verify the scan, loss rate, protein, strength, then "
