@@ -32,6 +32,7 @@ MIN_SETS = 2
 DELOAD_WEEKS = (4, 8)
 MAX_INCREMENT = 0.10
 MIN_REST_MULTI_JOINT_S = 60
+NO_LOAD_EQUIPMENT = {"none (bodyweight exercise)", "Pull-up bar", "Gym mat", "Swiss Ball"}
 BASE_FIELDS = (
     "experience",
     "equipment",
@@ -376,6 +377,10 @@ def _increment(ex: Exercise) -> float | None:
     return None
 
 
+def _bodyweight(f: ExerciseFacts | None) -> bool:
+    return f is not None and bool(f.equipment) and set(f.equipment) <= NO_LOAD_EQUIPMENT
+
+
 def _warnings(
     program: Program, base: Base, facts: dict[int, ExerciseFacts]
 ) -> list[ProgramWarning]:
@@ -505,6 +510,27 @@ def _warnings(
             add(
                 "W12",
                 "No progression declared; long-term progress likely needs one (ACSM 2026).",
+                "inference",
+                day=d.name,
+                exercise_id=ex.exercise_id,
+            )
+
+    for d, ex in _entries(program):
+        if ex.progression is None or ex.load is not None:
+            continue
+        if _bodyweight(facts.get(ex.exercise_id)):
+            add(
+                "W14",
+                "Weight progression on a bodyweight exercise with no added load: progress by "
+                "repetitions, or declare the added weight as the load.",
+                "inference",
+                day=d.name,
+                exercise_id=ex.exercise_id,
+            )
+        elif ex.progression.operation != "r":
+            add(
+                "W13",
+                "Weight progression with no starting load: there is nothing to add it to.",
                 "inference",
                 day=d.name,
                 exercise_id=ex.exercise_id,
