@@ -55,3 +55,13 @@ async def test_the_weekly_review_flags_exercises_logged_off_program():
 async def test_instructions_ask_to_check_off_program_logs():
     async with Client(build_server()) as client:
         assert "off_program_exercises" in client.instructions
+
+
+@pytest.mark.anyio
+async def test_durable_changes_are_offered_for_saving_before_the_design_summary():
+    async with Client(build_server()) as client:
+        result = await client.get_prompt("nuevo-programa")
+    text = " ".join(result.messages[0].content.text.split())
+    step = text.index("Profile changes.")
+    assert step < text.index("save_profile") < text.index("Design gate.")
+    assert "Do not skip this step" in text

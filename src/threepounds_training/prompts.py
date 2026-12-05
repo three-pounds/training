@@ -21,10 +21,13 @@ sessions; if you do not have it, ask.
    (or that they have none), and whether they want kg or lb (use the unit in their wger profile
    if the wger server is connected; never assume one). Record their equipment with the exact
    equipment names wger uses (list them with the wger equipment tools), because the engine
-   compares those names. Keep the date they completed the PAR-Q+. When the interview adds or
-   changes something durable (equipment, schedule, preferences, health conditions), offer to
-   save it and call save_profile with the whole updated profile only if the user agrees. The
-   PAR-Q+ answers, deficit and last session date change too often to save.
+   compares those names. Keep the date they completed the PAR-Q+.
+2b. Profile changes. Compare what the user said with what read_profile returned and list every
+   durable difference: equipment, days per week, which weekdays, session length, preferences,
+   health conditions, and seasonal changes such as not swimming in winter. Do not skip this step
+   even when the differences seem small. If there are any, show them and ask whether to save
+   them; call save_profile with the whole updated profile only if the user agrees. The PAR-Q+
+   answers, deficit and last session date change too often to save.
 3. Evidence. Every decision you propose must cite entries from the evidence registry. Before
    presenting a decision, call check_decision_citations with its citations and the person's
    tags, and fix or drop anything it flags. If the registry has no entry for a decision, say
