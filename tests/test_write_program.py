@@ -233,11 +233,11 @@ def test_a_write_that_fails_halfway_deletes_the_partial_routine():
     assert wger.deleted == ["routine/1/"]
 
 
-def run_main(tmp_path, monkeypatch, *extra):
+def run_main(tmp_path, monkeypatch, *extra, base="https://wger.example"):
     program = tmp_path / "program.json"
     program.write_text(json.dumps(payload()), encoding="utf-8")
     env = tmp_path / "account.env"
-    env.write_text("WGER_BASE_URL=https://wger.example\nWGER_API_KEY=k\n", encoding="utf-8")
+    env.write_text(f"WGER_BASE_URL={base}\nWGER_API_KEY=k\n", encoding="utf-8")
     writes = []
 
     def fake_request(base, key, method, path, body=None):
@@ -284,3 +284,17 @@ def test_apply_to_the_confirmed_account_writes(tmp_path, monkeypatch):
     code, writes = run_main(tmp_path, monkeypatch, "--apply", "--target", "heber@wger.example")
     assert code == 0
     assert ("POST", "routine/") in writes
+
+
+def test_the_target_keeps_the_port_so_two_local_instances_differ(tmp_path, monkeypatch, capsys):
+    code, writes = run_main(
+        tmp_path,
+        monkeypatch,
+        "--apply",
+        "--target",
+        "heber@127.0.0.1",
+        base="http://127.0.0.1:8081",
+    )
+    assert code == 2
+    assert writes == []
+    assert "Target: heber@127.0.0.1:8081" in capsys.readouterr().out

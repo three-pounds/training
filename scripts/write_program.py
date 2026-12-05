@@ -221,7 +221,7 @@ def main(argv: list[str]) -> int:
     env = read_env(args.env)
     base, key = env["WGER_BASE_URL"], env["WGER_API_KEY"]
     username = request(base, key, "GET", "userprofile/")["username"]
-    target = f"{username}@{urllib.parse.urlsplit(base).hostname}"
+    target = f"{username}@{urllib.parse.urlsplit(base).netloc}"
     print(f"Target: {target}")
     if args.apply and args.target != target:
         print(
