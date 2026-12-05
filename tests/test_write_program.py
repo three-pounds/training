@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -230,3 +231,56 @@ def test_a_write_that_fails_halfway_deletes_the_partial_routine():
     else:
         raise AssertionError("the failure was swallowed")
     assert wger.deleted == ["routine/1/"]
+
+
+def run_main(tmp_path, monkeypatch, *extra):
+    program = tmp_path / "program.json"
+    program.write_text(json.dumps(payload()), encoding="utf-8")
+    env = tmp_path / "account.env"
+    env.write_text("WGER_BASE_URL=https://wger.example\nWGER_API_KEY=k\n", encoding="utf-8")
+    writes = []
+
+    def fake_request(base, key, method, path, body=None):
+        if method == "GET" and path == "userprofile/":
+            return {"username": "heber"}
+        if method == "GET":
+            facts = FACTS[int(path.split("/")[1])]
+            return {
+                "equipment": [{"name": n} for n in facts["equipment"]],
+                "muscles": [{"name": n, "name_en": n} for n in facts["muscles"]],
+                "muscles_secondary": [
+                    {"name": n, "name_en": n} for n in facts["muscles_secondary"]
+                ],
+            }
+        writes.append((method, path))
+        return {"id": len(writes)}
+
+    monkeypatch.setattr(wp, "request", fake_request)
+    return wp.main(["--program", str(program), "--env", str(env), *extra]), writes
+
+
+def test_the_dry_run_names_the_account_it_would_write_to(tmp_path, monkeypatch, capsys):
+    code, writes = run_main(tmp_path, monkeypatch)
+    assert code == 0
+    assert writes == []
+    assert "Target: heber@wger.example" in capsys.readouterr().out
+
+
+def test_apply_without_a_target_writes_nothing(tmp_path, monkeypatch, capsys):
+    code, writes = run_main(tmp_path, monkeypatch, "--apply")
+    assert code == 2
+    assert writes == []
+    assert "--target heber@wger.example" in capsys.readouterr().out
+
+
+def test_apply_to_another_account_writes_nothing(tmp_path, monkeypatch, capsys):
+    code, writes = run_main(tmp_path, monkeypatch, "--apply", "--target", "admin@localhost")
+    assert code == 2
+    assert writes == []
+    assert "admin@localhost" in capsys.readouterr().out
+
+
+def test_apply_to_the_confirmed_account_writes(tmp_path, monkeypatch):
+    code, writes = run_main(tmp_path, monkeypatch, "--apply", "--target", "heber@wger.example")
+    assert code == 0
+    assert ("POST", "routine/") in writes

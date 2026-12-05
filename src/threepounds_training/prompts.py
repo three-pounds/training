@@ -46,8 +46,10 @@ sessions; if you do not have it, ask.
 7. Write. Never call the wger tools that create or change routines. Save the program, base,
    screening and today's date to a JSON file and run scripts/write_program.py from the
    three-pounds training project with --program FILE and the user's wger account file: first
-   without --apply to show the plan, then with --apply once the user confirms. The script
-   validates again and refuses to write a program the engine rejects.
+   without --apply to show the plan and the Target account it prints, then, once the user
+   confirms both the plan and that account, with --apply --target set to that account. The
+   script validates again and refuses to write a program the engine rejects or to an account
+   the user did not confirm.
 """
 
 WEEKLY_REVIEW = f"""{{notice}}
