@@ -42,8 +42,8 @@ model keys. It exposes:
   coach does not ask again what it already knows. It is never sent anywhere else; saving writes
   the whole file atomically, readable only by you.
 - `off_program_exercises`: given a date's routine day and that date's logs from wger, lists the
-  exercises done outside the program, so the coach can tell you after you log a session and in
-  the weekly review.
+  exercises done outside the program, so the coach can tell you when it reports how a day went,
+  after you log a session and in the weekly review.
 - Prompts `nuevo-programa` and `revisar-semana`, which open with the medical notice and walk the
   client through these tools. `nuevo-programa` reads your profile first and asks only what it
   does not say; it saves what changed only if you agree.

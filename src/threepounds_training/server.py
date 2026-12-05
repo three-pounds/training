@@ -30,9 +30,10 @@ MEDICAL_NOTICE = (
 INSTRUCTIONS = (
     f"{MEDICAL_NOTICE}\n\n"
     "Call read_profile before asking the user about their equipment, schedule, preferences or "
-    "health conditions. After you log sets for a date with the wger tools, call "
-    "off_program_exercises with that date's routine day and logs, and tell the user about any "
-    "exercise outside the program."
+    "health conditions. Whenever you report how a date's training went or log sets for a date "
+    "with the wger tools, call off_program_exercises with the exercise ids of that date's "
+    "routine day and of its logs, even when you can compare them yourself, and tell the user "
+    "about any exercise outside the program."
 )
 
 
