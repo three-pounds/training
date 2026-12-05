@@ -3,7 +3,10 @@ from typing import Literal
 
 from mcp.server.mcpserver import MCPServer
 
+from threepounds_training import profile
+from threepounds_training.adherence import OffProgram, off_program
 from threepounds_training.basis import Assessment, BasisEntry, Value, assess
+from threepounds_training.profile import Profile
 from threepounds_training.program import (
     Base,
     DesignGate,
@@ -24,10 +27,18 @@ MEDICAL_NOTICE = (
     "If you have a medical condition or symptoms, see a doctor before training."
 )
 
+INSTRUCTIONS = (
+    f"{MEDICAL_NOTICE}\n\n"
+    "Call read_profile before asking the user about their equipment, schedule, preferences or "
+    "health conditions. After you log sets for a date with the wger tools, call "
+    "off_program_exercises with that date's routine day and logs, and tell the user about any "
+    "exercise outside the program."
+)
+
 
 def build_server(registry: Registry | None = None) -> MCPServer:
     registry = REGISTRY if registry is None else registry
-    server = MCPServer("threepounds-training", instructions=MEDICAL_NOTICE)
+    server = MCPServer("threepounds-training", instructions=INSTRUCTIONS)
 
     @server.tool()
     def assess_decision_basis(basis: list[BasisEntry], current: dict[str, Value]) -> Assessment:
@@ -102,6 +113,40 @@ def build_server(registry: Registry | None = None) -> MCPServer:
         the wger equipment of each exercise id the program uses.
         """
         return validate(program, base, screening, today, exercise_facts, registry)
+
+    @server.tool()
+    def off_program_exercises(
+        planned_exercise_ids: list[int], logged_exercise_ids: list[int]
+    ) -> OffProgram:
+        """List the exercises logged on a date that the program's day for that date does not plan.
+
+        planned_exercise_ids are the exercise ids of the routine day wger gives for the date
+        (empty on a rest day); logged_exercise_ids are the exercise ids of that date's logs.
+        Returns each off-program exercise once, in log order, so you can tell the user.
+        """
+        return off_program(planned_exercise_ids, logged_exercise_ids)
+
+    @server.tool()
+    def read_profile() -> Profile:
+        """Read the user's training profile so you do not ask again what it already says.
+
+        The profile is a private Markdown file on this machine (THREEPOUNDS_PROFILE, default
+        ~/.config/three-pounds/profile.md): free text for preferences, schedule and health
+        conditions, plus a "## Equipment" section whose "- " items are wger equipment names.
+        equipment lists those items; use them as the base's equipment. exists is false when
+        there is no profile yet.
+        """
+        return profile.read(profile.profile_path())
+
+    @server.tool()
+    def save_profile(text: str) -> Profile:
+        """Replace the user's training profile with text and return it as read back.
+
+        Save only with the user's consent, sending the whole profile: what it already said
+        plus what changed. Keep equipment as "- " items under "## Equipment", using the exact
+        wger equipment names. The file is written atomically and readable only by the user.
+        """
+        return profile.save(profile.profile_path(), text)
 
     @server.prompt(name="nuevo-programa", description="Start a new training program safely.")
     def nuevo_programa() -> str:
