@@ -32,3 +32,26 @@ async def test_the_interview_records_equipment_with_wger_names():
         result = await client.get_prompt("nuevo-programa")
     text = " ".join(result.messages[0].content.text.split())
     assert "exact equipment names wger uses" in text
+
+
+@pytest.mark.anyio
+async def test_a_new_program_reads_the_profile_first_and_saves_only_with_consent():
+    async with Client(build_server()) as client:
+        result = await client.get_prompt("nuevo-programa")
+    text = " ".join(result.messages[0].content.text.split())
+    assert text.index("read_profile") < text.index("Interview.")
+    assert "save_profile" in text
+    assert "only if the user agrees" in text
+
+
+@pytest.mark.anyio
+async def test_the_weekly_review_flags_exercises_logged_off_program():
+    async with Client(build_server()) as client:
+        result = await client.get_prompt("revisar-semana")
+    assert "off_program_exercises" in result.messages[0].content.text
+
+
+@pytest.mark.anyio
+async def test_instructions_ask_to_check_off_program_logs():
+    async with Client(build_server()) as client:
+        assert "off_program_exercises" in client.instructions

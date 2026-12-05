@@ -4,6 +4,7 @@ from typing import Literal
 from mcp.server.mcpserver import MCPServer
 
 from threepounds_training import profile
+from threepounds_training.adherence import OffProgram, off_program
 from threepounds_training.basis import Assessment, BasisEntry, Value, assess
 from threepounds_training.profile import Profile
 from threepounds_training.program import (
@@ -26,10 +27,18 @@ MEDICAL_NOTICE = (
     "If you have a medical condition or symptoms, see a doctor before training."
 )
 
+INSTRUCTIONS = (
+    f"{MEDICAL_NOTICE}\n\n"
+    "Call read_profile before asking the user about their equipment, schedule, preferences or "
+    "health conditions. After you log sets for a date with the wger tools, call "
+    "off_program_exercises with that date's routine day and logs, and tell the user about any "
+    "exercise outside the program."
+)
+
 
 def build_server(registry: Registry | None = None) -> MCPServer:
     registry = REGISTRY if registry is None else registry
-    server = MCPServer("threepounds-training", instructions=MEDICAL_NOTICE)
+    server = MCPServer("threepounds-training", instructions=INSTRUCTIONS)
 
     @server.tool()
     def assess_decision_basis(basis: list[BasisEntry], current: dict[str, Value]) -> Assessment:
@@ -104,6 +113,18 @@ def build_server(registry: Registry | None = None) -> MCPServer:
         the wger equipment of each exercise id the program uses.
         """
         return validate(program, base, screening, today, exercise_facts, registry)
+
+    @server.tool()
+    def off_program_exercises(
+        planned_exercise_ids: list[int], logged_exercise_ids: list[int]
+    ) -> OffProgram:
+        """List the exercises logged on a date that the program's day for that date does not plan.
+
+        planned_exercise_ids are the exercise ids of the routine day wger gives for the date
+        (empty on a rest day); logged_exercise_ids are the exercise ids of that date's logs.
+        Returns each off-program exercise once, in log order, so you can tell the user.
+        """
+        return off_program(planned_exercise_ids, logged_exercise_ids)
 
     @server.tool()
     def read_profile() -> Profile:
