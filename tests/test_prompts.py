@@ -20,7 +20,13 @@ async def test_a_new_program_is_gated_validated_and_written_only_by_the_script()
     async with Client(build_server()) as client:
         result = await client.get_prompt("nuevo-programa")
     text = result.messages[0].content.text
-    for step in ("design_gate", "validate_program", "scripts/write_program.py", "--apply"):
+    for step in (
+        "design_gate",
+        "validate_program",
+        "scripts/write_program.py",
+        "--apply",
+        "--target",
+    ):
         assert step in text
     assert "does not write to wger" not in text
     assert "never call the wger tools that create or change routines" in text.lower()
