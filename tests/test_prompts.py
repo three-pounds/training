@@ -58,6 +58,13 @@ async def test_instructions_ask_to_check_off_program_logs():
 
 
 @pytest.mark.anyio
+async def test_instructions_check_off_program_logs_when_reporting_a_day():
+    async with Client(build_server()) as client:
+        assert "report how a date's training went" in client.instructions
+        assert "even when you can compare them yourself" in client.instructions
+
+
+@pytest.mark.anyio
 async def test_durable_changes_are_offered_for_saving_before_the_design_summary():
     async with Client(build_server()) as client:
         result = await client.get_prompt("nuevo-programa")
