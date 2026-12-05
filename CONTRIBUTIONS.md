@@ -14,6 +14,7 @@ Status values: `idea`, `draft-ready`, `published`, `answered`, `closed`.
 | C4 | wger-project/wger | Review the cardio logging request (#2510) against real swim and cardio logs, without personal data | idea | | Read the thread and write a short comment describing the fields a swim block needs | 2026-11-04 |
 | C5 | wger-project/wger | Represent assisted load in the core, once there is use evidence from C2 | idea | | Wait for use evidence; open an issue before any code | 2026-11-04 |
 | C6 | wger-project/mcp-server | Analytics sums weights without their unit, so lb logs are reported as kg and mixed logs mix units ([draft](contributions/C6-analytics-weight-units.md)) | draft-ready | | A person publishes the issue | 2026-11-26 |
+| C7 | wger-project/wger | Let users record the equipment they have available, so clients can filter exercises instead of asking every time ([draft](contributions/C7-user-equipment.md)) | awaiting evidence | | Use the local profile in real program designs, fill in the evidence, then decide whether to publish | 2026-12-04 |
 
 ## Rules
 
