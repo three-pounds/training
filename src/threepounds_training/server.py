@@ -3,7 +3,9 @@ from typing import Literal
 
 from mcp.server.mcpserver import MCPServer
 
+from threepounds_training import profile
 from threepounds_training.basis import Assessment, BasisEntry, Value, assess
+from threepounds_training.profile import Profile
 from threepounds_training.program import (
     Base,
     DesignGate,
@@ -102,6 +104,28 @@ def build_server(registry: Registry | None = None) -> MCPServer:
         the wger equipment of each exercise id the program uses.
         """
         return validate(program, base, screening, today, exercise_facts, registry)
+
+    @server.tool()
+    def read_profile() -> Profile:
+        """Read the user's training profile so you do not ask again what it already says.
+
+        The profile is a private Markdown file on this machine (THREEPOUNDS_PROFILE, default
+        ~/.config/three-pounds/profile.md): free text for preferences, schedule and health
+        conditions, plus a "## Equipment" section whose "- " items are wger equipment names.
+        equipment lists those items; use them as the base's equipment. exists is false when
+        there is no profile yet.
+        """
+        return profile.read(profile.profile_path())
+
+    @server.tool()
+    def save_profile(text: str) -> Profile:
+        """Replace the user's training profile with text and return it as read back.
+
+        Save only with the user's consent, sending the whole profile: what it already said
+        plus what changed. Keep equipment as "- " items under "## Equipment", using the exact
+        wger equipment names. The file is written atomically and readable only by the user.
+        """
+        return profile.save(profile.profile_path(), text)
 
     @server.prompt(name="nuevo-programa", description="Start a new training program safely.")
     def nuevo_programa() -> str:

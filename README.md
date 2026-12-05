@@ -36,6 +36,11 @@ model keys. It exposes:
   with no added load.
 - `check_decision_citations`: rejects a decision that cites nothing or cites a source that is not
   in the evidence registry, and flags sources that conflict or do not apply to the person.
+- `read_profile` and `save_profile`: keep your training profile (preferences, schedule, health
+  conditions, and a `## Equipment` list of wger equipment names) in a private Markdown file on
+  your machine, `~/.config/three-pounds/profile.md` or the path in `THREEPOUNDS_PROFILE`, so the
+  coach does not ask again what it already knows. It is never sent anywhere else; saving writes
+  the whole file atomically, readable only by you.
 - Prompts `nuevo-programa` and `revisar-semana`, which open with the medical notice and walk the
   client through these tools.
 
