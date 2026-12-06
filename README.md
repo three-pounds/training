@@ -54,7 +54,8 @@ Safety here is one layer: the screening above and the method. There is no second
 itself, and none exists until wger accepts one upstream. The only path that writes a routine is
 `scripts/write_program.py`, which runs `validate_program` first and writes nothing when it reports
 a violation; keep the wger MCP server's routine-writing tools off so the client cannot go around
-it. The AGPL "no warranty" clause protects the author, not someone who hosts
+it. Each run prints the account it writes to as `USER@HOST`, and `--apply` writes only when
+`--target` repeats that account, so the wrong account file refuses instead of writing. The AGPL "no warranty" clause protects the author, not someone who hosts
 this service for other people.
 
 ## Supported clients

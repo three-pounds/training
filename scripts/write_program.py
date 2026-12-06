@@ -10,10 +10,14 @@ training day falls on its weekday; weekdays without training become rest days. E
 its sets, repetitions (and a maximum when the range is open), RIR, rest and load, and a declared
 progression becomes a weight rule from week 2 on, gated on its requirements across all sets.
 
-Nothing is written without --apply. If a write fails halfway, the partial routine is deleted.
-Deloads are scheduled afterwards with add_deload.py.
+Nothing is written without --apply. Every run prints the account the file writes to as
+USER@HOST, and --apply writes only when --target repeats it, so a wrong account file refuses
+instead of writing. If a write fails halfway, the partial routine is deleted. Deloads are
+scheduled afterwards with add_deload.py.
 
     uv run python scripts/write_program.py --program PROGRAM.json --env ACCOUNT.env
+    uv run python scripts/write_program.py --program PROGRAM.json --env ACCOUNT.env \\
+        --apply --target USER@HOST
 """
 
 from __future__ import annotations
@@ -22,6 +26,7 @@ import argparse
 import json
 import sys
 import urllib.error
+import urllib.parse
 from datetime import date, timedelta
 from pathlib import Path
 from typing import NamedTuple
@@ -208,10 +213,23 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--env", type=Path, required=True, help="WGER_BASE_URL and WGER_API_KEY")
     parser.add_argument("--weeks", type=int, default=12, help="routine length")
     parser.add_argument("--apply", action="store_true", help="write the routine")
+    parser.add_argument(
+        "--target", help="USER@HOST the dry run printed; --apply writes only to that account"
+    )
     args = parser.parse_args(argv)
 
     env = read_env(args.env)
     base, key = env["WGER_BASE_URL"], env["WGER_API_KEY"]
+    username = request(base, key, "GET", "userprofile/")["username"]
+    target = f"{username}@{urllib.parse.urlsplit(base).netloc}"
+    print(f"Target: {target}")
+    if args.apply and args.target != target:
+        print(
+            f"\nRefused: --target {args.target or '(missing)'} does not match the account this "
+            f"file writes to. Confirm it with the user and pass --target {target}; "
+            "nothing was written."
+        )
+        return 2
     data = json.loads(args.program.read_text(encoding="utf-8"))
     facts = {}
     for exercise_id in sorted(exercise_ids(data)):
