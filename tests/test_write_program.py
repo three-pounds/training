@@ -242,7 +242,7 @@ def run_main(tmp_path, monkeypatch, *extra, base="https://wger.example"):
 
     def fake_request(base, key, method, path, body=None):
         if method == "GET" and path == "userprofile/":
-            return {"username": "heber"}
+            return {"username": "athlete"}
         if method == "GET":
             facts = FACTS[int(path.split("/")[1])]
             return {
@@ -263,14 +263,14 @@ def test_the_dry_run_names_the_account_it_would_write_to(tmp_path, monkeypatch, 
     code, writes = run_main(tmp_path, monkeypatch)
     assert code == 0
     assert writes == []
-    assert "Target: heber@wger.example" in capsys.readouterr().out
+    assert "Target: athlete@wger.example" in capsys.readouterr().out
 
 
 def test_apply_without_a_target_writes_nothing(tmp_path, monkeypatch, capsys):
     code, writes = run_main(tmp_path, monkeypatch, "--apply")
     assert code == 2
     assert writes == []
-    assert "--target heber@wger.example" in capsys.readouterr().out
+    assert "--target athlete@wger.example" in capsys.readouterr().out
 
 
 def test_apply_to_another_account_writes_nothing(tmp_path, monkeypatch, capsys):
@@ -281,7 +281,7 @@ def test_apply_to_another_account_writes_nothing(tmp_path, monkeypatch, capsys):
 
 
 def test_apply_to_the_confirmed_account_writes(tmp_path, monkeypatch):
-    code, writes = run_main(tmp_path, monkeypatch, "--apply", "--target", "heber@wger.example")
+    code, writes = run_main(tmp_path, monkeypatch, "--apply", "--target", "athlete@wger.example")
     assert code == 0
     assert ("POST", "routine/") in writes
 
@@ -292,9 +292,9 @@ def test_the_target_keeps_the_port_so_two_local_instances_differ(tmp_path, monke
         monkeypatch,
         "--apply",
         "--target",
-        "heber@127.0.0.1",
+        "athlete@127.0.0.1",
         base="http://127.0.0.1:8081",
     )
     assert code == 2
     assert writes == []
-    assert "Target: heber@127.0.0.1:8081" in capsys.readouterr().out
+    assert "Target: athlete@127.0.0.1:8081" in capsys.readouterr().out
