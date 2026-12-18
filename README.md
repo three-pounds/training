@@ -59,6 +59,26 @@ the residuals of the fit. With too little data it returns no trend and lists wha
 formula, the rep cutoff, the window and the deload rule are labeled inference in the evidence
 registry (`strength-trend-from-logs`), not published guidelines.
 
+## Reevaluate from wger
+
+`scripts/reevaluate_from_wger.py` is read-only: it sends only GET requests (a guard refuses any
+other method) and never writes to wger. It builds the scans from the "Body weight" and "Masa libre
+de grasa" measurements that `import_scans.py` writes, takes the strength trend from the workout
+logs, runs the reevaluation tree and prints a JSON report. Days missing either value are skipped
+and listed.
+
+```
+uv run python scripts/reevaluate_from_wger.py --env ACCOUNT.env --standardized
+```
+
+wger does not record scan conditions, so pass `--standardized` only when every scan was taken under
+the same ones; without it the tree answers `rescan_standardized`. `--lean-tolerance-kg` and
+`--protein-g-per-kg-ffm` are passed through; the tree reports what is missing otherwise.
+
+It reports only when a scan is newer than the last one evaluated. That date (nothing else) is kept
+in `~/.local/state/three-pounds/last-reevaluation.json` (`--state PATH` to change it), written with
+mode 0600 only after a successful evaluation. `--force` evaluates anyway.
+
 ## Safety: a single layer
 
 Safety here is one layer: the screening above and the method. There is no second check in wger
