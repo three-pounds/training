@@ -69,8 +69,10 @@ decision basis or a source from memory or from earlier sessions; if you do not h
    full redesign is allowed. Start the new-program flow and treat the old program as history,
    not as the starting point.
 3. Body composition. Ask for a lean-mass tolerance only if the user has a verified one; never
-   invent it. Also ask for protein intake in grams per kg of fat-free mass and whether strength
-   is up, flat or down. Call reevaluate_body_composition and follow its leaf.
+   invent it. Also ask for protein intake in grams per kg of fat-free mass. Get the strength
+   trend by calling strength_trend_from_logs with the sets from the wger logs; ask the user
+   whether strength is up, flat or down only if it returns no trend (insufficient data). Call
+   reevaluate_body_composition and follow its leaf.
 4. Nutrition. Report findings and hand them to the person's dietitian or physician. Never
    prescribe diets. The official PAR-Q+ is at {OFFICIAL_FORM_URL} if health has changed.
 5. Evidence. Every decision cites registry entries; call check_decision_citations.

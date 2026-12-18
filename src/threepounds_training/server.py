@@ -21,6 +21,7 @@ from threepounds_training.prompts import new_program, weekly_review
 from threepounds_training.reevaluation import Scan, Verdict, reevaluate
 from threepounds_training.registry import REGISTRY, Check, Registry, check_citations
 from threepounds_training.screening import DelayReason, Question, Readiness, screen
+from threepounds_training.strength import LogSet, StrengthTrend, strength_trend_from_logs
 
 MEDICAL_NOTICE = (
     "This is not medical advice. It is a training method, not a substitute for a physician. "
@@ -63,6 +64,19 @@ def build_server(registry: Registry | None = None) -> MCPServer:
         methodology is reviewed last. Nutrition findings are handed off, never prescribed.
         """
         return reevaluate(scans, lean_tolerance_kg, protein_g_per_kg_ffm, strength_trend)
+
+    @server.tool(name="strength_trend_from_logs")
+    def strength_trend_tool(sets: list[LogSet]) -> StrengthTrend:
+        """Turn workout log sets into a strength trend, or say the data is insufficient.
+
+        Each set has date, exercise id, weight, unit (kg or lb), reps, optional rir and a
+        deload flag. Sets without rir, above 10 reps or in a deload are skipped; each exercise
+        needs at least 6 sessions over at least 4 weeks and is compared only with itself. The
+        flat band is the person's own typical error (Hopkins 2000). The thresholds are labeled
+        inference in the registry. `trend` feeds reevaluate_body_composition's strength_trend;
+        when it is null, read `missing` and do not guess.
+        """
+        return strength_trend_from_logs(sets)
 
     @server.tool()
     def check_decision_citations(citations: list[str], person_tags: list[str]) -> Check:

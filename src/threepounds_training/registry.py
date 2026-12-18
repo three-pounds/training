@@ -100,6 +100,44 @@ REGISTRY: Registry = {
             firmness="single_study",
         ),
         Entry(
+            id="hopkins-2000-typical-error",
+            claim=(
+                "Typical error is the SD of an individual's repeated measurements, best "
+                "expressed as a CV; the smallest worthwhile change is 0.2 x the "
+                "between-subject SD (Hopkins 2000, Sports Med 30(1):1-15, "
+                "doi:10.2165/00007256-200030010-00001); a methods review."
+            ),
+            firmness="single_study",
+        ),
+        Entry(
+            id="lesuer-1997-1rm-equations",
+            claim=(
+                "1RM prediction equations correlate r > 0.95 with the measured 1RM, but their "
+                "bias differs by exercise (deadlift underestimated) (LeSuer et al. 1997, JSCR "
+                "11(3):211-213)."
+            ),
+            firmness="single_study",
+        ),
+        Entry(
+            id="zourdos-2016-rir-rpe",
+            claim=(
+                "A repetitions-in-reserve RPE scale: RIR = 10 - RPE (Zourdos et al. 2016, JSCR "
+                "30(1):267-275, doi:10.1519/JSC.0000000000001049)."
+            ),
+            firmness="single_study",
+        ),
+        Entry(
+            id="strength-trend-from-logs",
+            claim=(
+                "Strength trend from workout logs: e1RM = load x (1 + (reps + RIR)/30) on sets "
+                "with RIR and at most 10 reps; best e1RM per exercise per session; deload "
+                "sessions excluded; at least 6 sessions over at least 4 weeks per exercise; "
+                "compared within each exercise only, because equation bias is "
+                "exercise-specific. Thresholds are a practice rule, not a published guideline."
+            ),
+            firmness="inference",
+        ),
+        Entry(
             id="professional-decision-order",
             claim=(
                 "Reevaluation order: verify the scan, loss rate, protein, strength, then "
