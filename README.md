@@ -48,6 +48,17 @@ model keys. It exposes:
   client through these tools. `nuevo-programa` reads your profile first and asks only what it
   does not say; it saves what changed only if you agree.
 
+## Strength trend from workout logs
+
+`strength_trend_from_logs` turns logged sets into the `strength_trend` that the reevaluation
+accepts. It estimates a 1RM per set (load x (1 + (reps + RIR)/30)) from sets with RIR and at most
+10 reps, keeps the best per exercise per session, skips deload sets, and needs at least 6 sessions
+over at least 4 weeks per exercise. Each exercise is compared only with itself; pounds are
+converted to kilograms. The flat band is the person's own typical error (Hopkins 2000), taken from
+the residuals of the fit. With too little data it returns no trend and lists what is missing. The
+formula, the rep cutoff, the window and the deload rule are labeled inference in the evidence
+registry (`strength-trend-from-logs`), not published guidelines.
+
 ## Safety: a single layer
 
 Safety here is one layer: the screening above and the method. There is no second check in wger
